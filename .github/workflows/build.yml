@@ -1,0 +1,26 @@
+name: Build APK
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Set API keys
+        env:
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+        run: |
+          F=TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java
+          sed -i -E "s/(APP_ID *= *)[0-9]+;/\1${TG_API_ID};/" $F
+          sed -i -E "s/(APP_HASH *= *)\"[^\"]*\";/\1\"${TG_API_HASH}\";/" $F
+          grep -nE "APP_ID|APP_HASH" $F | sed -E 's/"[^"]*"/"***"/'
+      - name: Build
+        run: |
+          docker build -t telegram-build .
+          docker run --rm -v "$PWD":/home/source telegram-build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WebGram-apk
+          path: TMessagesProj/build/outputs/apk/**/*.apk
